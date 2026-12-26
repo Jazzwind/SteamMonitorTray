@@ -13,11 +13,26 @@ jobs:
       - name: Build application and integration fixtures
         shell: powershell
         run: .\build.ps1 -BuildTests
-      - name: Static configuration and privacy checks
+      - name: Offline engine update checks
+        shell: powershell
+        run: |
+          .\bin\SteamMonitorTray.Tests.exe --update-tests
+          exit $LASTEXITCODE
+      - name: Python tests and bilingual documentation
         shell: powershell
         run: |
           python -m unittest discover -s tests -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts\ScanPrivacy.py
+          python scripts\SyncReadmeEnglish.py --check
           exit $LASTEXITCODE
+      - name: Build portable release and verify privacy and checksum
+        shell: powershell
+        run: |
+          .\package.ps1
+          $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path .\bin\SteamMonitorTray.exe).Path)
+          $name = "SteamMonitorTray-$($version.FileMajorPart).$($version.FileMinorPart).$($version.FileBuildPart)-portable.zip"
+          $digest = (Get-FileHash -LiteralPath ".\dist\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content -LiteralPath ".\dist\$name.sha256" -Raw).TrimEnd() -cne "$digest  $name") {
+            throw 'The portable release checksum does not match the ZIP.'
+          }
       # Native console tests require an interactive desktop. Run build.ps1 -Test locally.

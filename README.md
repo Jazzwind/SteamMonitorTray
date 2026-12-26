@@ -9,7 +9,7 @@
   <h1>SteamMonitorTray</h1>
   <h3><strong>English</strong> · <a href="#user-content-chinese">简体中文</a></h3>
   <p><strong>A Windows tray companion built for <a href="https://github.com/misiektoja/steam_monitor">misiektoja/steam_monitor</a>.</strong></p>
-  <p>Native PowerShell · Multiple profiles · Windows startup · Six interface languages</p>
+  <p>Native PowerShell · Multiple profiles · Engine updates and rollback · Windows startup · Six interface languages</p>
 </div>
 
 SteamMonitorTray manages real PowerShell sessions around the existing `steam_monitor` command. Hide a window without interrupting monitoring, restore the same output later, and stop gracefully from the tray.
@@ -18,13 +18,13 @@ SteamMonitorTray manages real PowerShell sessions around the existing `steam_mon
 
 The monitoring engine is **[steam_monitor](https://github.com/misiektoja/steam_monitor)**, created and maintained by **[misiektoja](https://github.com/misiektoja)**. Steam activity detection, notification delivery and monitoring history are provided by that project. Thank you to misiektoja and its contributors for making this tool available and maintaining its documentation.
 
-SteamMonitorTray adds Windows tray controls, session management, startup integration and a localized interface. It launches the separately installed upstream command; it does not bundle or automatically update the upstream source. For monitoring configuration and troubleshooting, consult the [upstream documentation](https://misiektoja.github.io/steam_monitor/).
+SteamMonitorTray launches a separately installed monitor. Starting with v1.5.0, you can check for official [PyPI releases](https://pypi.org/project/steam-monitor/) and switch versions from the tray. Each profile starts in manual mode. See the [upstream documentation](https://misiektoja.github.io/steam_monitor/) for monitor configuration and troubleshooting.
 
 ## Requirements
 
 - Windows 10 or 11 with .NET Framework 4.8.
 - Windows PowerShell 5.1 and PSReadLine 2.0 or newer.
-- Python and an installed `steam_monitor` command. Compatibility was verified with `steam_monitor 2.1`.
+- Python and an installed `steam_monitor` command. The optional engine updater needs Python 3.9 or newer with `venv` and `pip`.
 - An existing `steam_monitor.conf` containing a saved default target, plus a `.env` file for credentials when applicable.
 
 This is an independent companion, not an official Valve application.
@@ -43,7 +43,7 @@ The build uses the .NET Framework C# compiler supplied with Windows. No .NET SDK
 
 For a portable release, extract the ZIP and run `SteamMonitorTray.exe` directly. Python and the upstream monitor must still be installed separately.
 
-Keep `SteamMonitorTray.exe.config` beside the executable: it is the non-secret .NET runtime configuration that enables high DPI support, not your personal `settings.json`. When upgrading, quit the old tray app normally and replace all runtime files together. Existing settings, startup registration and monitoring data remain in their current locations.
+To upgrade the tray app, quit the old copy normally and extract all files into the same application folder. Keep `SteamMonitorTray.exe.config` for high DPI support and both `InspectConfig.py` and `EngineUpdate.py` beside the executable. Existing settings, startup registration and monitoring data remain in their current locations.
 
 ### Add an existing monitoring profile
 
@@ -69,6 +69,26 @@ An optional command-line import is available while the app is not running:
 ```
 
 Add `-NoStartup` to import without registering Windows startup. The example path is fictional.
+
+### Update or roll back the monitoring engine
+
+Open **Monitoring engine updates…** from the tray and select a profile. Click **Check for updates** to compare the installed version with the latest stable `steam-monitor` release. The **Update mode** takes effect immediately for the selected profile. Update SteamMonitorTray itself separately using the portable ZIP.
+
+| Mode | What happens while the tray is running |
+| --- | --- |
+| Check manually (default) | You decide when to check and install. |
+| Check daily and notify me | The tray checks daily and lets you decide whether to install. |
+| Check daily and update automatically | The tray can switch a running profile to a newer release. It leaves stopped profiles stopped. |
+
+**Before updating**, start the profile from the tray. Both **Update now** and automatic installation require a running session. The updater verifies the installed program against the official PyPI wheel. It skips Git checkouts, custom builds and installations it cannot verify. You can keep using these profiles normally.
+
+The updater contacts `pypi.org` and `files.pythonhosted.org`, checks package SHA-256 hashes and prepares a separate Python virtual environment. It copies supported runtime dependencies from the current installation and checks compatibility with the configuration, output paths, existing CSV headers and saved games snapshot. A release that requires additional packages or newer dependencies may need a separate manual installation. If preparation fails, the existing monitor keeps running.
+
+**During the switch**, expect a brief interruption. The tray backs up its settings, closes the selected session gracefully and starts the new executable using the same working folder, `.conf`, `.env` and history paths. The Python executable used for configuration checks stays unchanged. If a busy PowerShell session blocks the switch, finish or clear the pending command. If the switch remains paused, type `exit` at the idle prompt in that dedicated window.
+
+**The next 120 seconds are a live trial.** The monitor can write events and send notifications as usual. The process must stay running. When games library tracking is enabled, its snapshot must also refresh within the trial. These checks cannot confirm that notifications reached their destination.
+
+**To go back**, select the running profile, check **Rollback version** and click **Roll back**. If startup or the trial fails, the tray attempts to restore the previous executable automatically. An interrupted trial is recovered when the tray reopens. Automatic updates skip a failed or rolled-back release. You can retry it manually. Keep the previous installation in place for rollback. Switching back leaves history written during the trial intact.
 
 ### View, stop and edit settings
 
@@ -172,7 +192,7 @@ The checkmark records registration, not permission to override Task Manager. Re-
 
 Windows startup here means after the current user signs in, not a service running before sign-in. `install.ps1` also registers startup; `uninstall.ps1` removes only this app’s shortcut and preserves local settings, profiles and monitoring history.
 
-The settings section is ordered **Settings and profiles → Open local settings folder → Start with Windows → Hide window on startup → Language**.
+Select **Open local settings folder** in the tray to inspect your local settings and backups.
 
 ## Multiple profiles and recovery
 
@@ -186,6 +206,8 @@ Unexpected nonzero exits retry after 5, 15 and 30 seconds, then stop. Ten minute
 
 Settings are stored at `%LOCALAPPDATA%\SteamMonitorTray\settings.json`, independently of the repository. Session descriptors are in its private `sessions` subfolder and are removed on normal exit. Named pipes are restricted to the current user and authenticate each session.
 
+The same folder holds update preferences and recovery state in `engine-updates.json`, a pre-switch settings backup in `settings.before-update.json` and managed installations under `engines`. Keep these files private. Leave any environment referenced by an active profile or a rollback entry in place.
+
 The size-limited `launcher.log` records random profile identifiers, states and error types. It does not capture monitor output, credentials or targets. Keep `.env`, real `.conf` files, logs, CSV, state JSON and sensitive screenshots outside Git. Language resources are embedded in the application and require no translation service or network access.
 
 ## Tests and releases
@@ -196,10 +218,12 @@ Run native integration tests from an ordinary interactive Windows desktop, not a
 .\build.ps1 -Test -OutputDirectory .\artifacts\native-menu\bin
 python -m unittest discover -s tests -p 'test_*.py'
 python .\scripts\ScanPrivacy.py
-.\package.ps1 -Version 1.4.0
+.\package.ps1
 ```
 
-Tests use local fake monitors and isolated configuration/startup metadata. They do not call Steam or Discord. Release ZIPs in `dist` use a strict runtime allowlist and include both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
+Tests use local fake monitors and isolated configuration/startup metadata. They do not call Steam or Discord. After building with `-BuildTests`, use `.\SteamMonitorTray.Tests.exe --update-tests` in the output folder for offline C# checks. On an interactive Windows desktop, `.\SteamMonitorTray.Tests.exe --update-live-tests` exercises the version switch with real PowerShell sessions and simulated releases.
+
+Packaging writes the portable ZIP and a matching `.zip.sha256` file to `dist`. Compare the first field in that file with `(Get-FileHash .\SteamMonitorTray-1.5.0-portable.zip -Algorithm SHA256).Hash` in the download folder. The ZIP uses a strict runtime allowlist and includes both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
 
 Font regression tests also start a fresh process in the real tray initialization order and inspect the native fonts used by text boxes, lists and drop-downs. Checking managed font properties or bitmap previews alone can miss startup DPI errors.
 
@@ -230,7 +254,7 @@ Please consider starring [steam_monitor](https://github.com/misiektoja/steam_mon
   <h1>SteamMonitorTray</h1>
   <h3><a href="#user-content-english">English</a> · <strong>简体中文</strong></h3>
   <p><strong>基于 <a href="https://github.com/misiektoja/steam_monitor">misiektoja/steam_monitor</a> 的 Windows 托盘管理器</strong></p>
-  <p>原生 PowerShell · 多账号配置 · 开机自启动 · 六种界面语言</p>
+  <p>原生 PowerShell · 多账号配置 · 引擎更新与回退 · 开机自启动 · 六种界面语言</p>
 </div>
 
 为 [steam_monitor](https://github.com/misiektoja/steam_monitor) 提供 Windows 托盘、原生 PowerShell 窗口、多配置管理和登录自启动。
@@ -249,10 +273,10 @@ SteamMonitorTray 在此基础上提供 Windows 托盘控制、会话管理、自
 
 - Windows 10 / 11，.NET Framework 4.8。
 - Windows PowerShell 5.1 与 PSReadLine 2.0 或以上。
-- 已安装 Python 和 `steam_monitor`；当前兼容验证基于 `steam_monitor 2.1`。
+- 已安装 Python 和 `steam_monitor`。使用可选的引擎更新功能需要 Python 3.9 或以上版本，并且可以使用 `venv` 和 `pip`。
 - 为每个账号准备一份保存了默认目标的 `steam_monitor.conf`，凭据放在对应 `.env` 中。
 
-本项目独立调用上游程序，不附带、修改或自动升级它。上游代码遵循其 GPL-3.0 许可，本项目自行编写的包装器采用 MIT 许可。不是 Valve 官方产品。
+托盘调用单独安装的上游程序。从 v1.5.0 起，可在托盘中检查并切换到 [PyPI 上的正式版](https://pypi.org/project/steam-monitor/)，每份配置默认手动检查。上游代码遵循 GPL-3.0 许可，托盘程序采用 MIT 许可。本项目由社区独立开发，与 Valve 无隶属关系。
 
 ## 快速开始
 
@@ -268,7 +292,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 覆盖原位置的 EXE 前，请从托盘正常退出旧版。也可以在旧版继续监测时独立构建：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -OutputDirectory .\artifacts\preview\bin`。
 
-便携包中的 `SteamMonitorTray.exe.config` 必须与 EXE 放在一起；它是启用高 DPI 的 .NET 运行配置，不是私人 `settings.json`。升级时将整套运行文件一起更新，原有设置、启动项和监测数据继续保留在原位置。
+升级托盘时，请从托盘正常退出旧版，将便携包完整解压到原程序目录。用于高 DPI 显示的 `SteamMonitorTray.exe.config`、`InspectConfig.py` 和 `EngineUpdate.py` 都要与 EXE 放在一起。原有设置、启动项和监测数据继续保留在原位置。
 
 ### 选择已有配置
 
@@ -304,6 +328,26 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 从便携发布包使用时，程序就在解压目录，直接运行 `SteamMonitorTray.exe`；无需构建。
+
+## 更新或回退监控引擎
+
+从托盘菜单打开 **“监控引擎更新…”**，选中一份配置，点击 **“检查更新”** 即可对比当前版本与 `steam-monitor` 的最新正式版。**“更新模式”** 对选中的配置立即生效。升级 SteamMonitorTray 本身仍需下载托盘便携包。
+
+| 更新模式 | 托盘运行期间的行为 |
+| --- | --- |
+| 手动检查（默认） | 由你决定何时检查和安装。 |
+| 每天检查，有新版时提醒 | 每天检查一次，由你决定是否安装。 |
+| 每天检查并自动更新 | 有新版时可自动切换正在监测的配置。已停止的配置保持停止。 |
+
+**更新前**，请先从托盘启动这份配置。**“立即更新”** 和自动安装都要求监测正在运行。更新器会对照 PyPI 官方 wheel 安装包核验当前程序，跳过 Git 版本、自定义构建和无法核验的安装。这些配置仍然可以照常监测。
+
+更新器会访问 `pypi.org` 和 `files.pythonhosted.org`，校验安装包的 SHA-256，在独立的 Python 虚拟环境中准备新版。它从当前安装复制受支持的运行依赖，检查新版能否兼容原配置、输出路径、已有的 CSV 表头和游戏库快照。如果新版要求增加或升级依赖，可能需要手动另行安装。准备失败时，原有监测会继续运行。
+
+**切换时**，监测会短暂停顿。托盘备份设置，正常关闭所选会话，随后使用原工作目录、`.conf`、`.env` 和历史文件路径启动新程序。用于检查配置的 Python 路径保持不变。如果 PowerShell 正忙导致切换暂停，请在对应窗口中完成或清空待处理的命令。若仍处于暂停状态，可在该专用窗口回到空闲提示符后输入 `exit`。
+
+**新版会试运行 120 秒**，期间照常记录事件、发送通知。试运行要求进程持续运行。若已启用游戏库监测，快照也需要在这段时间内刷新。这些检查无法确认通知是否送达。
+
+**需要恢复时**，选中正在监测的配置，核对 **“可回退版本”** 后点击 **“回退”**。如果新版启动或试运行失败，托盘会尝试自动恢复原程序。托盘意外退出时，下次打开会处理未完成的切换。自动更新会跳过试运行失败或已回退的版本，仍可手动重试。请保留上一版安装目录。回退会保留试运行期间新增的历史记录。
 
 ## 设置页查看与编辑
 
@@ -413,7 +457,7 @@ GitHub 首页将英文放在最前面并默认展开。点击顶部 **简体中�
 
 勾选代表“已经注册、希望自启动”，不能覆盖任务管理器的禁用决定。每次打开托盘菜单都会重新读取实际状态，因此在任务管理器中修改后，无需重启本程序。
 
-菜单后半部分按以下顺序排列：**设置与多配置管理 → 打开本地设置目录 → 开机自启动 → 启动时隐藏窗口 → 语言**。
+从托盘选择 **“打开本地设置目录”**，可查看本地设置和备份。
 
 打开任务管理器 → **启动应用**，找到 **SteamMonitorTray**，即可启用或禁用。也可以按 `Win+R`，输入 `shell:startup` 查看快捷方式。这里的开机启动指登录 Windows 后启动，不是登录前的系统服务。
 
@@ -453,6 +497,8 @@ GitHub 首页将英文放在最前面并默认展开。点击顶部 **简体中�
 
 本地设置：`%LOCALAPPDATA%\SteamMonitorTray\settings.json`。
 
+同一目录下的 `engine-updates.json` 记录更新偏好和恢复状态，`settings.before-update.json` 保存切换前的设置备份，`engines` 存放由托盘管理的独立安装。请勿公开这些文件，也不要删除当前配置或回退记录仍在使用的环境。
+
 本地会话描述：同目录 `sessions` 下的临时文件，正常退出后清理。目录权限限制为当前用户和 SYSTEM。命名管道限制为当前用户，并校验每个会话生成的随机令牌。
 
 本地包装器日志：同目录 `launcher.log`，限制大小，仅记录随机配置标识、状态和错误类型。不会收集原监测输出全文、API key、webhook、SteamID 或配置内容。
@@ -471,8 +517,9 @@ GitHub 首页将英文放在最前面并默认展开。点击顶部 **简体中�
 
 ```powershell
 .\build.ps1 -Test -OutputDirectory .\artifacts\native-menu\bin
+python -m unittest discover -s tests -p 'test_*.py'
 python .\scripts\ScanPrivacy.py
-.\package.ps1 -Version 1.4.0
+.\package.ps1
 ```
 
 测试只运行本地 FakeMonitor，不使用真实配置，不连接 Steam 或 Discord。覆盖隐藏启动、真实 Ctrl+C 清理、实例隔离、输入保留、原生提示符、手动启停同步、输出冲突、管理器重试上限和正常退出。测试产物位于已忽略的 `artifacts` 中。
@@ -481,7 +528,9 @@ python .\scripts\ScanPrivacy.py
 
 缩放回归会检查顶部实际行间距、底部按钮区域，以及交互调整窗口期间后台路径检查的暂停和恢复。另有本地计时探针记录连续改宽度的耗时；这些数据不等同于所有设备上的实际鼠标拖动帧率。
 
-发布 ZIP 位于 `dist`。这是便携运行包，Python 和 `steam_monitor` 需由使用者自行安装。构建脚本兼容 Windows PowerShell 5.1；复制到发布目录的会话脚本使用 UTF-8 BOM，避免中文乱码。
+使用 `-BuildTests` 构建后，在输出目录运行 `.\SteamMonitorTray.Tests.exe --update-tests` 可执行 C# 引擎更新离线测试。在可交互的 Windows 桌面运行 `.\SteamMonitorTray.Tests.exe --update-live-tests`，可以使用真实 PowerShell 会话和模拟发行版测试版本切换。
+
+便携 ZIP 和配套的 `.zip.sha256` 文件位于 `dist`。在下载目录运行 `(Get-FileHash .\SteamMonitorTray-1.5.0-portable.zip -Algorithm SHA256).Hash`，将结果与校验文件的第一列对比。Python 和 `steam_monitor` 需单独安装。构建脚本兼容 Windows PowerShell 5.1，复制到发布目录的会话脚本使用 UTF-8 BOM，避免中文乱码。
 
 打包在独立暂存目录构建，不覆盖正在运行的 `bin`。编译测试后，可运行 `artifacts\native-menu\bin\SteamMonitorTray.Tests.exe --preview` 打开本地交互预览。预览配置不自动监测、自启动注册使用隔离位置，三分钟后自动正常关闭。
 

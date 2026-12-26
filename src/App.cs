@@ -47,13 +47,13 @@ namespace SteamMonitorTray {
         public Profile Profile;
         public SessionClient Client;
         public string Status = "已停止";
-        public bool Running, Desired, NeedsStart, StartSent, Prompt, Stopping, ExitSent, EndHandled;
+        public bool Running, Desired, NeedsStart, StartSent, Prompt, Stopping, ExitSent, EndHandled, LaunchedByTray;
         public bool? RestoreVisible;
         public DateTime Started, StopDeadline, RetryAt;
         public RetryPolicy Retry = new RetryPolicy();
         public bool Alive { get { return Client != null && Client.Alive; } }
     }
-    internal sealed class TrayContext : ApplicationContext {
+    internal sealed partial class TrayContext : ApplicationContext {
         private sealed class PendingSwitch {
             internal Runtime Target;
             internal Runtime[] Owners;
@@ -109,7 +109,7 @@ namespace SteamMonitorTray {
             icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "SteamMonitorTray", Visible = true };
             icon.MouseDoubleClick += delegate { ShowAll(); };
             icon.MouseUp += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Right) ShowMenu(Cursor.Position); };
-            SynchronizeProfiles(); RefreshMenu();
+            InitUpdates(); SynchronizeProfiles(); RefreshMenu();
             timer = new System.Windows.Forms.Timer { Interval = 250 }; timer.Tick += delegate { Tick(); }; timer.Start();
             dispatcher.BeginInvoke((Action)delegate {
                 if (settings.Profiles.Count == 0) { EditSettings(); return; }
@@ -119,6 +119,8 @@ namespace SteamMonitorTray {
         }
         private void Notice(string text) { icon.ShowBalloonTip(5000, "SteamMonitorTray", L.Text(text), ToolTipIcon.Info); }
         private void SynchronizeProfiles() {
+            updates.Recover(settings.Profiles);
+            probed.Clear();
             foreach (Profile p in settings.Profiles) {
                 Runtime runtime;
                 if (!runtimes.TryGetValue(p.Id, out runtime)) runtimes.Add(p.Id, new Runtime { Profile = p });
@@ -139,7 +141,7 @@ namespace SteamMonitorTray {
                     client.Message += delegate(Wire message) {
                         if (!dispatcher.IsDisposed) try { dispatcher.BeginInvoke((Action)delegate { if (r.Client == client) Receive(r, message); }); } catch (InvalidOperationException) { }
                     };
-                    client.Start(r.Profile, settings, Path.Combine(dataRoot, "sessions"));
+                    client.Start(r.Profile, settings, Path.Combine(dataRoot, "sessions"), Switching(r));
                 } else TryStart(r);
             } catch (Exception ex) { if (!r.Alive) leases.Release(r.Profile.Id); r.RestoreVisible = null; r.Desired = false; r.NeedsStart = false; r.RetryAt = DateTime.MinValue; r.Status = "异常"; Files.Log(r.Profile.Id, ex.GetType().Name); Notice(Program.SafeError(ex)); }
             RefreshMenu();
@@ -190,6 +192,7 @@ namespace SteamMonitorTray {
             } else if (DateTime.UtcNow >= pending.Deadline) CancelSwitch(true);
         }
         private void StartBatch(IEnumerable<Runtime> candidates) {
+            if (trial != null) return;
             if (quitting || settingsEditing || pendingSwitch != null || batchStarts.Count > 0) return;
             List<Runtime> chosen = new List<Runtime>(), skipped = new List<Runtime>();
             HashSet<string> outputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -212,6 +215,7 @@ namespace SteamMonitorTray {
             Runtime r;
             if (quitting || preparingSettings || !runtimes.TryGetValue(id, out r)) return;
             if (r.Alive) { r.Client.Send("Show"); return; }
+            if (trial != null) return;
             try {
                 if (!Reserve(r, false, true)) return;
                 r.Desired = r.NeedsStart = false; r.RetryAt = DateTime.MinValue; r.RestoreVisible = true;
@@ -240,11 +244,13 @@ namespace SteamMonitorTray {
             RefreshMenu();
         }
         private void Failed(Runtime r, TimeSpan lifetime) {
+            if (Switching(r)) { trial.Failed=true; r.Desired=false; r.RetryAt=DateTime.MinValue; return; }
             int delay = r.Desired && !quitting ? r.Retry.Next(settings, lifetime) : -1;
             if (delay >= 0) { r.RetryAt = DateTime.UtcNow.AddSeconds(delay); r.Status = "等待重试（" + delay + " 秒）"; }
             else { r.Desired = false; r.Status = "异常"; Notice(L.Text("{0} 已停止，请查看控制台。自动重试已结束或未开启。", r.Profile.Name)); }
         }
         private void Receive(Runtime r, Wire message) {
+            UpdateTraffic(r,message);
             switch (message.Kind) {
                 // Visibility acknowledgements do not change any monitoring menu state.
                 case "Hidden": case "Visible": return;
@@ -255,6 +261,7 @@ namespace SteamMonitorTray {
                 case "ShellBusy": r.Prompt = false; break;
                 case "ExitRequested": r.Prompt = false; break;
                 case "Started":
+                    r.LaunchedByTray = r.StartSent;
                     r.StartSent = false; r.NeedsStart = false; r.Running = true; r.Prompt = false; r.Started = DateTime.UtcNow;
                     if (!r.Desired && !r.Stopping && !quitting && !settingsEditing) { r.Desired = true; r.Retry.Reset(); }
                     r.Status = "监测进程运行";
@@ -306,6 +313,7 @@ namespace SteamMonitorTray {
                     else { quitting = false; ShowExitWait(); }
                 }
             }
+            TickUpdates();
             if (preparingSettings) ProgressSettingsEdit();
             ProgressSwitch(); ProgressBatch();
             if (settingsForm != null && !settingsEditing) settingsForm.SetSessionsExist(runtimes.Values.Any(r => r.Alive));
@@ -347,6 +355,7 @@ namespace SteamMonitorTray {
         }
         private void Quit() {
             CancelSwitch(false);
+            if (updateWindow != null) updateWindow.Close();
             if (settingsForm != null) settingsForm.Close();
             quitting = true; quitDeadline = DateTime.UtcNow.AddSeconds(settings.StopTimeoutSeconds);
             foreach (Runtime r in runtimes.Values) Stop(r);
@@ -354,6 +363,8 @@ namespace SteamMonitorTray {
         private void EditSettings() { OpenSettings(); }
         internal void RequestSettings() { dispatcher.BeginInvoke((Action)EditSettings); }
         internal SettingsForm OpenSettings() {
+            if (trial != null) { Notice("请等待版本切换完成。"); return null; }
+            if (updateWindow != null) updateWindow.Close();
             Files.Log("settings", "OpenRequested");
             if (settingsForm != null && settingsForm.IsDisposed) settingsForm = null;
             if (settingsForm != null) { ShowSettingsWindow(settingsForm); return settingsForm; }
@@ -445,21 +456,22 @@ namespace SteamMonitorTray {
         internal MenuSnapshot CreateMenuSnapshot() {
             List<MenuEntry> items = new List<MenuEntry>();
             items.Add(new MenuEntry("Status", quitting ? L.Text("正在退出…") : (pendingSwitch != null ? L.Text("正在切换配置…") : (settingsEditing ? L.Text(preparingSettings ? "正在准备编辑…" : "设置编辑模式") : L.Text("监测进程运行 {0}/{1}", runtimes.Values.Count(r => r.Running), settings.Profiles.Count))), enabled: false));
-            items.Add(Item("StartAll", "全部启动", delegate { StartBatch(Ordered); }, !quitting && !settingsEditing && pendingSwitch == null && batchStarts.Count == 0));
-            items.Add(Item("StopAll", "全部停止", delegate { foreach (Runtime r in runtimes.Values) Stop(r); }));
+            items.Add(Item("StartAll", "全部启动", delegate { StartBatch(Ordered); }, trial == null && !quitting && !settingsEditing && pendingSwitch == null && batchStarts.Count == 0));
+            items.Add(Item("StopAll", "全部停止", delegate { foreach (Runtime r in runtimes.Values) StopRequested(r); }));
             items.Add(MenuEntry.Separator());
             foreach (Runtime r in Ordered) {
                 string key = "Profile." + r.Profile.Id;
                 items.Add(new MenuEntry(key, L.Text("{0} — {1}", r.Profile.Name, L.Text(r.Status)) + (missingPaths.Contains(r.Profile.Id) ? L.Text("（文件缺失）") : ""), children: new MenuEntry[] {
                     Item(key + ".Show", "显示窗口", delegate { OpenProfileWindow(r.Profile.Id); }, !quitting && !settingsEditing),
                     Item(key + ".Hide", "隐藏窗口", delegate { if (r.Alive) r.Client.Send("Hide"); }),
-                    Item(key + ".Start", "启动监测", delegate { Start(r, true); }, !quitting && !settingsEditing && !r.Running && !r.StartSent && !r.Stopping),
-                    Item(key + ".Stop", r.Stopping ? "再次发送 Ctrl+C" : "停止监测", delegate { Stop(r); }),
+                    Item(key + ".Start", "启动监测", delegate { if (trial == null) Start(r, true); }, trial == null && !quitting && !settingsEditing && !r.Running && !r.StartSent && !r.Stopping),
+                    Item(key + ".Stop", r.Stopping ? "再次发送 Ctrl+C" : "停止监测", delegate { StopRequested(r); }),
                     Item(key + ".Logs", "打开日志文件夹", delegate { try { Process.Start("explorer.exe", Native.Quote(r.Profile.LogDirectory)); } catch (Exception ex) { Notice(Program.SafeError(ex)); } })
                 }));
             }
             items.Add(MenuEntry.Separator());
-            items.Add(Item("Settings", "设置与多配置管理…", EditSettings));
+            items.Add(Item("Settings", "设置与多配置管理…", EditSettings, trial == null));
+            items.Add(Item("EngineUpdates", "监控引擎更新…", OpenUpdates, !quitting && settingsForm == null));
             items.Add(Item("LocalSettings", "打开本地设置目录", delegate { Process.Start("explorer.exe", Native.Quote(Files.DataRoot)); }));
             StartupState startupState = startupRegistration.Read();
             items.Add(new MenuEntry("StartupToggle", startupState.MenuText, ToggleStartup, isChecked: startupState.Registered));

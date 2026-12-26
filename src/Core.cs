@@ -59,6 +59,7 @@ namespace SteamMonitorTray {
         }
     }
     [DataContract] public class SessionSpec {
+        [DataMember(EmitDefaultValue=false)] public bool Trial;
         [DataMember] public string Language;
         [DataMember] public Profile Profile;
         [DataMember] public string ShellPath;

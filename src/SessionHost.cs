@@ -11,7 +11,7 @@ namespace SteamMonitorTray {
         private static readonly object controllerGate = new object(), shellGate = new object();
         private static Native.ControlHandler handler;
         private static IntPtr window;
-        private static bool monitored, exiting;
+        private static volatile bool monitored, exiting, trialLost;
         private static Process powerShell;
         private static SessionSpec spec;
         private static Timer minimizeTimer;
@@ -53,6 +53,8 @@ namespace SteamMonitorTray {
                     while ((line = reader.ReadLine()) != null) {
                         Wire message = Json.ReadText<Wire>(line);
                         if (message.Kind == "Started") { monitored = true; Native.AllowClose(window, false); }
+                        if (trialLost && message.Kind == "Started") Native.GenerateConsoleCtrlEvent(0, 0);
+                        if (trialLost && message.Kind == "Prompt") ToShell("Exit");
                         if (message.Kind == "Stopped") { monitored = false; Native.AllowClose(window, true); }
                         if (message.Kind == "ExitRequested") exiting = true;
                         Send(message);
@@ -67,6 +69,7 @@ namespace SteamMonitorTray {
                     while ((line = reader.ReadLine()) != null) {
                         Wire message = Json.ReadText<Wire>(line);
                         switch (message.Kind) {
+                            case "Accepted": spec.Trial = false; break;
                             case "Start": if (ResumeConsole()) ToShell("Start"); break;
                             case "Exit":
                                 if (!ResumeConsole()) break;
@@ -81,10 +84,15 @@ namespace SteamMonitorTray {
                         }
                     }
                 }
-                // An unexpected controller loss must not kill a running monitor or leave it inaccessible.
-                Native.ShowWindow(window, 9); Native.AllowClose(window, true);
-            } catch (IOException) { Native.ShowWindow(window, 9); Native.AllowClose(window, true); }
-              catch (ObjectDisposedException) { }
+            } catch (IOException) { } catch (ObjectDisposedException) { }
+            // A provisional engine must not keep writing after its supervisor is lost.
+            // Ordinary sessions retain the original show-and-continue behavior.
+            if (spec.Trial) {
+                trialLost = true;
+                if (monitored && ResumeConsole(false)) Native.GenerateConsoleCtrlEvent(0, 0);
+                else if (!monitored) ToShell("Exit");
+            }
+            Native.ShowWindow(window, 9); Native.AllowClose(window, true);
         }
         public static int Main(string[] args) {
             try {

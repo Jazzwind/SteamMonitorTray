@@ -371,6 +371,8 @@ internal static class Tests {
         try {
             root = Path.Combine(Path.GetDirectoryName(Files.Bin.TrimEnd(Path.DirectorySeparatorChar)), "artifacts", "tests", Guid.NewGuid().ToString("N"));
             Files.EnsurePrivateDirectory(root);
+            if (args.Length == 1 && args[0] == "--update-tests") { UpdateTests.Offline(root); return 0; }
+            if (args.Length == 1 && args[0] == "--update-live-tests") { UpdateTests.Sessions(root); return 0; }
             if (args.Length == 1 && args[0] == "--resize-benchmark") { ResizeTests.Run(root, false); return 0; }
             if (args.Length == 1 && args[0] == "--resize-test") { ResizeTests.Run(root, true); return 0; }
             if (args.Length == 1 && args[0] == "--font-startup") { LocalizationTests.FreshStartup(root); return 0; }

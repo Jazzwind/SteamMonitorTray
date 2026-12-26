@@ -19,6 +19,11 @@ RULES = {
     "github-token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,})\b"),
 }
 SKIP = {".git", "bin", "obj", "dist", "artifacts", ".vs", "__pycache__"}
+PORTABLE_FILES = {
+    "SteamMonitorTray.exe", "SteamMonitorTray.exe.config", "SteamMonitorTray.Core.dll",
+    "SteamMonitorTray.Session.exe", "Session.ps1", "InspectConfig.py", "EngineUpdate.py",
+    "README.md", "README.en.md", "LICENSE", "install.ps1", "uninstall.ps1",
+}
 failures = []
 
 
@@ -35,8 +40,12 @@ def check(label, data):
 
 
 def private_name(name):
-    parts = pathlib.PurePosixPath(name.replace("\\", "/")).parts
-    return any(p == ".env" or p.startswith(".env.") for p in parts) or name.endswith((".conf", ".log", ".csv")) or pathlib.PurePosixPath(name).name == "settings.json"
+    path = pathlib.PurePosixPath(name.replace("\\", "/").casefold())
+    return (any(p == ".env" or p.startswith(".env.") for p in path.parts)
+            or path.suffix in {".conf", ".log", ".csv"}
+            or path.name in {"settings.json", "settings.before-update.json", "engine-updates.json"}
+            or path.name.startswith("settings.json.")
+            or "engines" in path.parts[:-1])
 
 
 def scan_source():
@@ -78,18 +87,22 @@ def scan_source():
 
 
 def scan_archive(path):
-    allowed = {"SteamMonitorTray.exe", "SteamMonitorTray.exe.config", "SteamMonitorTray.Core.dll", "SteamMonitorTray.Session.exe", "Session.ps1", "InspectConfig.py", "README.md", "README.en.md", "LICENSE", "install.ps1", "uninstall.ps1"}
     with zipfile.ZipFile(path) as archive:
         actual = set()
+        folder = None
         for number, item in enumerate(archive.infolist()):
             if item.is_dir():
                 continue
-            name = pathlib.PurePosixPath(item.filename).name
-            actual.add(name)
-            if name not in allowed:
+            # Only one copy of each approved file, all directly in the same portable folder.
+            parent, _, name = item.filename.replace("\\", "/").rpartition("/")
+            if folder is None:
+                folder = parent
+            if (parent != folder or "/" in parent or ":" in parent or parent in ("", ".", "..")
+                    or name not in PORTABLE_FILES or name in actual):
                 failures.append(("archive-entry-" + str(number), "unapproved-file"))
+            actual.add(name)
             check("archive-entry-" + str(number), archive.read(item))
-        if actual != allowed:
+        if actual != PORTABLE_FILES:
             failures.append(("archive", "runtime-file-list-mismatch"))
         print("Archive scan:", len(actual), "runtime files")
 

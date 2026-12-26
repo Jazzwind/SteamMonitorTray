@@ -16,7 +16,7 @@ internal static class FakeMonitor {
         SetConsoleCtrlHandler(handler, true);
         File.AppendAllText(marker + ".starts", "start\n");
         Console.WriteLine("Fixture monitor: Ctrl+C completes cleanup. 测试输出。");
-        if (File.ReadAllText(config).Contains("TEST_FAIL")) return 42;
+        if (File.ReadAllText(config).Contains("TEST_FAIL") || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fail.fixture"))) return 42;
         stopped.WaitOne();
         Thread.Sleep(200);
         File.WriteAllText(marker + ".cleanup", "CTRL_C_EVENT\ncount=" + interrupts + "\ncleanup-complete");

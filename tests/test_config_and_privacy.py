@@ -1,7 +1,9 @@
 import importlib.util
+import io
 import pathlib
 import tempfile
 import unittest
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -70,9 +72,32 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual({rule for _, rule in privacy.failures}, {"steam-identifier", "api-key-shape"})
 
     def test_private_file_names(self):
-        for name in (".env", "local/.env.backup", "profile.conf", "settings.json", "history.csv"):
+        for name in (".env", "local/.env.backup", "profile.conf", "settings.json", "history.csv",
+                     "settings.before-update.json", "settings.json.v1.bak", "local\\engine-updates.json",
+                     "ENGINES/version/pyvenv.cfg"):
             self.assertTrue(privacy.private_name(name))
         self.assertFalse(privacy.private_name("scripts/InspectConfig.py"))
+
+    def scan_fixture(self, entries):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            for name in entries:
+                archive.writestr("SteamMonitorTray-test-portable/" + name, b"fixture")
+        privacy.scan_archive(data)
+
+    def test_archive_requires_update_helper(self):
+        self.assertIn("EngineUpdate.py", privacy.PORTABLE_FILES)
+        self.scan_fixture(privacy.PORTABLE_FILES)
+        self.assertEqual(privacy.failures, [])
+        self.scan_fixture(privacy.PORTABLE_FILES - {"EngineUpdate.py"})
+        self.assertIn(("archive", "runtime-file-list-mismatch"), privacy.failures)
+
+    def test_archive_rejects_extra_runtime_files(self):
+        for extra in ("settings.json", "backup/EngineUpdate.py", "venv\\Scripts\\steam_monitor.exe"):
+            with self.subTest(extra=extra):
+                privacy.failures.clear()
+                self.scan_fixture(privacy.PORTABLE_FILES | {extra})
+                self.assertIn("unapproved-file", {rule for _, rule in privacy.failures})
 
 
 if __name__ == "__main__":

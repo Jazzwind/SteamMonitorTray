@@ -15,10 +15,11 @@ namespace SteamMonitorTray {
         public event Action<Wire> Message;
         public bool Alive { get { try { return Process != null && !Process.HasExited; } catch (InvalidOperationException) { return false; } } }
         private void Emit(Wire message) { Action<Wire> handler = Message; if (handler != null) handler(message); }
-        public void Start(Profile profile, Settings settings, string runtimeDirectory) {
+        public void Start(Profile profile, Settings settings, string runtimeDirectory, bool trial = false) {
             Files.EnsurePrivateDirectory(runtimeDirectory);
             string key = Guid.NewGuid().ToString("N");
             SessionSpec spec = new SessionSpec { Profile = profile.Copy(), ShellPath = settings.ShellPath, Language = L.Resolve(settings.Language, L.PreferredLanguages()), Token = Guid.NewGuid().ToString("N"), ControllerPipe = "SMT.C." + key, ShellPipe = "SMT.S." + key };
+            spec.Trial = trial;
             specFile = Path.Combine(runtimeDirectory, key + ".json"); Json.Save(specFile, spec);
             Process = Native.StartHiddenConsole(Path.Combine(Files.Bin, "SteamMonitorTray.Session.exe"), Native.Quote(specFile), profile.WorkingDirectory);
             Thread thread = new Thread(delegate() {

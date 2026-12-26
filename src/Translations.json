@@ -992,5 +992,264 @@
     "Общие файлы: одновременный запуск невозможен. При переключении простаивающий PowerShell другого профиля закрывается обычным способом.",
     "Archivos compartidos: no pueden ejecutarse juntos. Al cambiar se cierra normalmente el PowerShell inactivo del otro perfil.",
     "إخراج مشترك: لا يمكن التشغيل معاً. يغلق التبديل PowerShell الخامل للملف الآخر بشكل طبيعي."
+  ],
+  "监控引擎更新…": [
+    "Monitoring engine updates…",
+    "Mises à jour du moteur de surveillance…",
+    "Обновления модуля мониторинга…",
+    "Actualizaciones del motor de vigilancia…",
+    "تحديثات محرك المراقبة…"
+  ],
+  "监控引擎更新": [
+    "Monitoring engine updates",
+    "Mises à jour du moteur de surveillance",
+    "Обновления модуля мониторинга",
+    "Actualizaciones del motor de vigilancia",
+    "تحديثات محرك المراقبة"
+  ],
+  "更新模式": [
+    "Update mode",
+    "Mode de mise à jour",
+    "Режим обновления",
+    "Modo de actualización",
+    "وضع التحديث"
+  ],
+  "手动检查": [
+    "Check manually",
+    "Vérifier manuellement",
+    "Проверять вручную",
+    "Comprobar manualmente",
+    "التحقق يدويًا"
+  ],
+  "每天检查，有新版时提醒": [
+    "Check daily and notify me",
+    "Vérifier chaque jour et me prévenir",
+    "Проверять ежедневно и уведомлять меня",
+    "Comprobar a diario y avisarme",
+    "التحقق يوميًا وإشعاري عند توفر تحديث"
+  ],
+  "每天检查并自动更新": [
+    "Check daily and update automatically",
+    "Vérifier chaque jour et mettre à jour automatiquement",
+    "Проверять ежедневно и обновлять автоматически",
+    "Comprobar a diario y actualizar automáticamente",
+    "التحقق يوميًا والتحديث تلقائيًا"
+  ],
+  "更新模式立即生效。只有正在监测的配置可以更新或回退。新版会先试运行 2 分钟。": [
+    "The mode takes effect immediately. Start monitoring before updating or rolling back. The new version runs for 2 minutes on trial.",
+    "Le mode s’applique immédiatement. Activez la surveillance avant la mise à jour ou la restauration. L’essai de la nouvelle version dure 2 minutes.",
+    "Режим меняется сразу. Перед обновлением или откатом запустите мониторинг. Проверка новой версии занимает 2 минуты.",
+    "El modo se aplica de inmediato. Solo puedes actualizar o revertir la versión de un perfil con la vigilancia en curso. Las versiones nuevas se prueban durante 2 minutos.",
+    "يسري وضع التحديث فورًا. يتطلب التحديث أو الرجوع إلى إصدار سابق أن تكون المراقبة قيد التشغيل لهذا الملف. يعمل الإصدار الجديد تجريبيًا لمدة دقيقتين."
+  ],
+  "当前版本": [
+    "Installed version",
+    "Version installée",
+    "Текущая версия",
+    "Versión instalada",
+    "الإصدار المثبّت"
+  ],
+  "最新正式版": [
+    "Latest release",
+    "Dernière version stable",
+    "Последняя версия",
+    "Última versión estable",
+    "أحدث إصدار مستقر"
+  ],
+  "可回退版本": [
+    "Rollback version",
+    "Version de secours",
+    "Версия для отката",
+    "Versión de respaldo",
+    "إصدار الرجوع"
+  ],
+  "检查更新": [
+    "Check for updates",
+    "Vérifier les mises à jour",
+    "Проверить обновления",
+    "Buscar actualizaciones",
+    "التحقق من التحديثات"
+  ],
+  "立即更新": [
+    "Update now",
+    "Mettre à jour",
+    "Обновить сейчас",
+    "Actualizar ahora",
+    "التحديث الآن"
+  ],
+  "回退": [
+    "Roll back",
+    "Restaurer",
+    "Откатить",
+    "Revertir",
+    "الرجوع"
+  ],
+  "关闭": [
+    "Close",
+    "Fermer",
+    "Закрыть",
+    "Cerrar",
+    "إغلاق"
+  ],
+  "尚未检查": [
+    "Not checked yet",
+    "Aucune vérification",
+    "Проверок ещё не было",
+    "Sin comprobaciones",
+    "لم يتم التحقق بعد"
+  ],
+  "最近检查时间为 {0}": [
+    "Last checked {0}",
+    "Dernière vérification le {0}",
+    "Последняя проверка {0}",
+    "Última comprobación {0}",
+    "آخر تحقق {0}"
+  ],
+  "正在检查正式版…": [
+    "Checking for stable releases…",
+    "Recherche de versions stables…",
+    "Поиск стабильных версий…",
+    "Buscando versiones estables…",
+    "جارٍ البحث عن إصدارات مستقرة…"
+  ],
+  "正在安装并验证独立环境，当前监测继续运行。": [
+    "Installing and verifying an isolated environment. Monitoring continues.",
+    "Installation et vérification d’un environnement isolé. La surveillance continue.",
+    "Идёт установка и проверка изолированной среды. Мониторинг продолжается.",
+    "Instalando y verificando un entorno aislado. La vigilancia continúa.",
+    "جارٍ تثبيت بيئة معزولة والتحقق منها. تستمر المراقبة."
+  ],
+  "正在切换版本…": [
+    "Switching versions…",
+    "Changement de version…",
+    "Смена версии…",
+    "Cambiando de versión…",
+    "جارٍ تبديل الإصدار…"
+  ],
+  "正在验证新版本，还需 {0} 秒。": [
+    "Verifying the new version. {0} seconds remaining.",
+    "Vérification de la nouvelle version. Temps restant : {0} s.",
+    "Идёт проверка новой версии. Осталось {0} с.",
+    "Verificando la nueva versión. Quedan {0} segundos.",
+    "جارٍ التحقق من الإصدار الجديد. الوقت المتبقي {0} ث."
+  ],
+  "已更新到 {0}。": [
+    "Updated to {0}.",
+    "Mise à jour vers la version {0} terminée.",
+    "Установлена версия {0}.",
+    "Se ha actualizado a la versión {0}.",
+    "تم التحديث إلى الإصدار {0}."
+  ],
+  "已恢复到 {0}，不会自动重试 {1}。": [
+    "Restored {0}. Automatic updates will skip {1}.",
+    "Version {0} restaurée. Les mises à jour automatiques ignoreront la version {1}.",
+    "Восстановлена версия {0}. Автообновление пропустит версию {1}.",
+    "Se ha restaurado la versión {0}. Las actualizaciones automáticas omitirán la versión {1}.",
+    "تمت استعادة الإصدار {0}. ستتخطى التحديثات التلقائية الإصدار {1}."
+  ],
+  "已是最新正式版。": [
+    "The latest stable release is installed.",
+    "La dernière version stable est installée.",
+    "Установлена последняя стабильная версия.",
+    "Ya está instalada la última versión estable.",
+    "أحدث إصدار مستقر مثبّت بالفعل."
+  ],
+  "发现新版本 {0}。": [
+    "Version {0} is available.",
+    "La version {0} est disponible.",
+    "Доступна новая версия {0}.",
+    "La versión {0} está disponible.",
+    "الإصدار {0} متاح."
+  ],
+  "请先启动此配置的监测。": [
+    "Start monitoring this profile first.",
+    "Démarrez d’abord la surveillance de ce profil.",
+    "Сначала запустите мониторинг этого профиля.",
+    "Inicia primero la vigilancia de este perfil.",
+    "ابدأ مراقبة هذا الملف أولًا."
+  ],
+  "请先关闭设置窗口。": [
+    "Close the settings window first.",
+    "Fermez d’abord la fenêtre des paramètres.",
+    "Сначала закройте окно настроек.",
+    "Cierra primero la ventana de configuración.",
+    "أغلق نافذة الإعدادات أولًا."
+  ],
+  "仅支持官方 PyPI 安装，已跳过自定义版本。": [
+    "Skipped this custom build. Updates require an official PyPI installation.",
+    "Cette version personnalisée a été ignorée. Seules les installations officielles de PyPI sont prises en charge.",
+    "Пользовательская сборка пропущена. Поддерживаются только официальные версии из PyPI.",
+    "Se ha omitido esta versión personalizada. Solo se admiten instalaciones oficiales de PyPI.",
+    "تم تخطي هذا الإصدار المخصص. لا تُدعَم إلا التثبيتات الرسمية من PyPI."
+  ],
+  "检查失败，请确认网络和 Python 环境。": [
+    "Could not check for updates. Check your network connection and Python environment.",
+    "La vérification a échoué. Vérifiez votre connexion et votre environnement Python.",
+    "Не удалось проверить обновления. Проверьте подключение к сети и среду Python.",
+    "No se pudo buscar actualizaciones. Comprueba la conexión y el entorno de Python.",
+    "تعذر التحقق من التحديثات. تحقق من اتصال الشبكة وبيئة Python."
+  ],
+  "安装或兼容性检查失败，原版本未变。": [
+    "Installation or compatibility check failed. The original version is unchanged.",
+    "Échec de l’installation ou du test de compatibilité. La version d’origine est conservée.",
+    "Не удалось установить версию или проверить совместимость. Исходная версия сохранена.",
+    "Error en la instalación o la comprobación de compatibilidad. Se mantiene la versión original.",
+    "فشل التثبيت أو فحص التوافق. بقي الإصدار الأصلي دون تغيير."
+  ],
+  "切换已暂停，请检查专用会话。": [
+    "Version switch paused. Check the dedicated session.",
+    "Changement de version suspendu. Vérifiez la session dédiée.",
+    "Смена версии приостановлена. Проверьте выделенный сеанс.",
+    "Cambio de versión en pausa. Revisa la sesión dedicada.",
+    "توقف تبديل الإصدار مؤقتًا. تحقق من الجلسة المخصصة."
+  ],
+  "无法保存更新设置，请检查本地目录。": [
+    "Could not save update settings. Check the local folder.",
+    "Impossible d’enregistrer les paramètres de mise à jour. Vérifiez le dossier local.",
+    "Не удалось сохранить настройки обновления. Проверьте локальную папку.",
+    "No se pudo guardar la configuración de actualización. Comprueba la carpeta local.",
+    "تعذر حفظ إعدادات التحديث. تحقق من المجلد المحلي."
+  ],
+  "此版本已回退，可手动重试。": [
+    "This version was rolled back. You can retry manually.",
+    "Cette mise à jour a été annulée. Vous pouvez réessayer manuellement.",
+    "Обновление до этой версии отменено. Можно повторить вручную.",
+    "Se revirtió esta actualización. Puedes volver a intentarlo manualmente.",
+    "تم التراجع عن هذا الإصدار. يمكنك المحاولة مرة أخرى يدويًا."
+  ],
+  "正在恢复上一版本…": [
+    "Restoring the previous version…",
+    "Restauration de la version précédente…",
+    "Восстановление предыдущей версии…",
+    "Restaurando la versión anterior…",
+    "جارٍ استعادة الإصدار السابق…"
+  ],
+  "上次更新中断，已保留原版本。": [
+    "The last update was interrupted. The original version was kept.",
+    "La dernière mise à jour a été interrompue. La version d’origine a été conservée.",
+    "Последнее обновление прервано. Исходная версия сохранена.",
+    "La última actualización se interrumpió. Se ha conservado la versión original.",
+    "توقف التحديث الأخير قبل اكتماله. تم الاحتفاظ بالإصدار الأصلي."
+  ],
+  "请等待版本切换完成。": [
+    "Wait for the version switch to finish.",
+    "Attendez la fin du changement de version.",
+    "Дождитесь завершения смены версии.",
+    "Espera a que termine el cambio de versión.",
+    "انتظر حتى يكتمل تبديل الإصدار."
+  ],
+  "找不到上一版本的程序。": [
+    "The previous version’s executable could not be found.",
+    "Le programme de la version précédente est introuvable.",
+    "Исполняемый файл предыдущей версии не найден.",
+    "No se encuentra el ejecutable de la versión anterior.",
+    "تعذر العثور على الملف التنفيذي للإصدار السابق."
+  ],
+  "点击“检查更新”以查询正式版。": [
+    "Select “Check for updates” to find the latest stable release.",
+    "Sélectionnez « Vérifier les mises à jour » pour rechercher la dernière version stable.",
+    "Нажмите «Проверить обновления», чтобы найти последнюю стабильную версию.",
+    "Selecciona «Buscar actualizaciones» para consultar la última versión estable.",
+    "اختر «التحقق من التحديثات» للبحث عن أحدث إصدار مستقر."
   ]
 }
