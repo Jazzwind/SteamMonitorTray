@@ -1,4 +1,18 @@
 {
+  "专用监测进程不可用，正在使用 python.exe 兼容模式。": [
+    "The dedicated monitor is unavailable. Using python.exe compatibility mode.",
+    "Le processus dédié est indisponible. Utilisation du mode de compatibilité python.exe.",
+    "Выделенный процесс недоступен. Используется режим совместимости с python.exe.",
+    "El proceso dedicado no está disponible. Se usará el modo de compatibilidad con python.exe.",
+    "عملية المراقبة المخصصة غير متاحة. سيُستخدم وضع التوافق مع python.exe."
+  ],
+  "无法验证 steam_monitor.exe 的 pip 入口和 Python 路径。为避免误报串流，已取消启动。请选择受支持的 pip 安装。": [
+    "Could not verify the pip launcher and Python path for steam_monitor.exe. Launch cancelled to avoid a false streaming alert. Select a supported pip installation.",
+    "Impossible de vérifier le lanceur pip et le chemin Python de steam_monitor.exe. Lancement annulé pour éviter une fausse détection de diffusion. Choisissez une installation pip prise en charge.",
+    "Не удалось проверить точку входа pip и путь к Python для steam_monitor.exe. Запуск отменён во избежание ложного обнаружения трансляции. Выберите поддерживаемую установку pip.",
+    "No se pudo verificar el lanzador de pip ni la ruta de Python de steam_monitor.exe. Se canceló el inicio para evitar una falsa detección de transmisión. Elija una instalación de pip compatible.",
+    "تعذر التحقق من مشغّل pip ومسار Python للملف steam_monitor.exe. أُلغي التشغيل لتجنب اكتشاف بث وهمي. اختر تثبيت pip مدعومًا."
+  ],
   "常规": [
     "General",
     "Général",

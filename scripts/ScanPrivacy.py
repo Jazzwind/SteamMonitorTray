@@ -21,7 +21,8 @@ RULES = {
 SKIP = {".git", "bin", "obj", "dist", "artifacts", ".vs", "__pycache__"}
 PORTABLE_FILES = {
     "SteamMonitorTray.exe", "SteamMonitorTray.exe.config", "SteamMonitorTray.Core.dll",
-    "SteamMonitorTray.Session.exe", "Session.ps1", "InspectConfig.py", "EngineUpdate.py",
+    "SteamMonitorTray.Session.exe", "SteamMonitorTray.Monitor.exe",
+    "Session.ps1", "InspectConfig.py", "EngineUpdate.py",
     "README.md", "README.en.md", "LICENSE", "install.ps1", "uninstall.ps1",
 }
 failures = []

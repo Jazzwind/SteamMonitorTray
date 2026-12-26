@@ -64,6 +64,7 @@ namespace SteamMonitorTray {
         private Queue<Runtime> batchStarts = new Queue<Runtime>();
         private Settings settings;
         private readonly string dataRoot;
+        private void Log(string id, string kind) { Files.Log(id, kind, dataRoot); }
         private readonly bool startup;
         private readonly StartupRegistration startupRegistration;
         private readonly NotifyIcon icon;
@@ -143,7 +144,7 @@ namespace SteamMonitorTray {
                     };
                     client.Start(r.Profile, settings, Path.Combine(dataRoot, "sessions"), Switching(r));
                 } else TryStart(r);
-            } catch (Exception ex) { if (!r.Alive) leases.Release(r.Profile.Id); r.RestoreVisible = null; r.Desired = false; r.NeedsStart = false; r.RetryAt = DateTime.MinValue; r.Status = "异常"; Files.Log(r.Profile.Id, ex.GetType().Name); Notice(Program.SafeError(ex)); }
+            } catch (Exception ex) { if (!r.Alive) leases.Release(r.Profile.Id); r.RestoreVisible = null; r.Desired = false; r.NeedsStart = false; r.RetryAt = DateTime.MinValue; r.Status = "异常"; Log(r.Profile.Id, ex.GetType().Name); Notice(Program.SafeError(ex)); }
             RefreshMenu();
         }
         private bool Reserve(Runtime r, bool monitor, bool manual) {
@@ -202,7 +203,7 @@ namespace SteamMonitorTray {
                 // Only accepted profiles claim paths; a skipped profile must not
                 // exclude a later independent profile through another output.
                 outputs.UnionWith(paths); chosen.Add(r);
-            } catch (Exception ex) { skipped.Add(r); r.Status = "异常"; Files.Log(r.Profile.Id, ex.GetType().Name); }
+            } catch (Exception ex) { skipped.Add(r); r.Status = "异常"; Log(r.Profile.Id, ex.GetType().Name); }
             batchStarts = new Queue<Runtime>(chosen); ProgressBatch();
             if (skipped.Count > 0) Notice(L.Text("已按配置顺序优先启动；以下配置与靠前配置共用输出或未通过检查，已跳过：{0}", String.Join(", ", skipped.Select(r => r.Profile.Name))));
         }
@@ -285,10 +286,10 @@ namespace SteamMonitorTray {
                     if (preparingSettings) BlockSettingsEdit();
                     Notice("控制台正在执行命令或有未提交输入，请完成或清空后重试。不会覆盖输入。"); break;
                 case "SessionEnded": EndSession(r, message.Code != 0); break;
-                case "Fault": Files.Log(r.Profile.Id, message.Value ?? "SessionFault"); r.Status = "异常"; Notice("会话发生错误，请显示控制台检查。"); break;
+                case "Fault": Log(r.Profile.Id, message.Value ?? "SessionFault"); r.Status = "异常"; Notice("会话发生错误，请显示控制台检查。"); break;
                 case "ConnectionEnded": if (!r.EndHandled && !r.Alive) EndSession(r, true); break;
             }
-            if (message.Kind == "Started" || message.Kind == "Stopped" || message.Kind == "SessionEnded") Files.Log(r.Profile.Id, message.Kind);
+            if (message.Kind == "Started" || message.Kind == "Stopped" || message.Kind == "SessionEnded") Log(r.Profile.Id, message.Kind);
             RefreshMenu();
         }
         private void EndSession(Runtime r, bool unexpected) {
@@ -365,14 +366,14 @@ namespace SteamMonitorTray {
         internal SettingsForm OpenSettings() {
             if (trial != null) { Notice("请等待版本切换完成。"); return null; }
             if (updateWindow != null) updateWindow.Close();
-            Files.Log("settings", "OpenRequested");
+            Log("settings", "OpenRequested");
             if (settingsForm != null && settingsForm.IsDisposed) settingsForm = null;
             if (settingsForm != null) { ShowSettingsWindow(settingsForm); return settingsForm; }
             bool firstSetup = settings.Profiles.Count == 0;
             settingsEditing = !runtimes.Values.Any(r => r.Alive); resumeProfiles.Clear(); resumeVisibility.Clear();
             SettingsForm form = new SettingsForm(settings, !settingsEditing, startupRegistration.Read); settingsForm = form;
-            Files.Log("settings", "Constructed");
-            form.VisibleChanged += delegate { Files.Log("settings", form.Visible ? "VisibleChangedShown" : "VisibleChangedHidden"); };
+            Log("settings", "Constructed");
+            form.VisibleChanged += delegate { Log("settings", form.Visible ? "VisibleChangedShown" : "VisibleChangedHidden"); };
             form.PrepareRequested += BeginSettingsEdit;
             form.StartupRequested += SetStartup; form.LanguageRequested += SetLanguage;
             form.SessionExists = delegate(string id) { Runtime r; return runtimes.TryGetValue(id, out r) && r.Alive; };
@@ -401,15 +402,15 @@ namespace SteamMonitorTray {
             catch { settingsForm = null; settingsEditing = preparingSettings = false; form.Dispose(); throw; }
             RefreshMenu(); return form;
         }
-        private static void ShowSettingsWindow(SettingsForm form) {
-            Files.Log("settings", "ShowRequested");
+        private void ShowSettingsWindow(SettingsForm form) {
+            Log("settings", "ShowRequested");
             if (!form.Visible) form.Show();
             if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal;
             // STARTF_USESHOWWINDOW/SW_HIDE may hide the first form while its
             // managed Visible flag is already true. Restore the native window.
             Native.ShowWindow(form.Handle, form.WindowState == FormWindowState.Maximized ? 3 : 9);
             form.BringToFront(); form.Activate(); Native.SetForegroundWindow(form.Handle);
-            Files.Log("settings", Native.IsWindowVisible(form.Handle) ? "NativeVisible" : "NativeHidden");
+            Log("settings", Native.IsWindowVisible(form.Handle) ? "NativeVisible" : "NativeHidden");
         }
         private void BeginSettingsEdit() {
             if (settingsForm == null || preparingSettings || quitting) return;
@@ -496,12 +497,12 @@ namespace SteamMonitorTray {
             if (dispatcher.IsDisposed || MenuPresenter.IsOpen) return;
             try {
                 MenuEntry selected = MenuPresenter.Show(CreateMenuSnapshot(), position);
-                if (selected != null && selected.Key == "Settings") Files.Log("settings", "MenuSelected");
+                if (selected != null && selected.Key == "Settings") Log("settings", "MenuSelected");
                 // Native handles have been released before any action can open a
                 // dialog, change language, stop a session or exit the application.
-                if (selected != null && !dispatcher.IsDisposed) dispatcher.BeginInvoke((Action)delegate { if (!dispatcher.IsDisposed) try { selected.Invoke(); } catch (Exception ex) { Files.Log("menu", ex.GetType().Name); Notice(Program.SafeError(ex)); } });
+                if (selected != null && !dispatcher.IsDisposed) dispatcher.BeginInvoke((Action)delegate { if (!dispatcher.IsDisposed) try { selected.Invoke(); } catch (Exception ex) { Log("menu", ex.GetType().Name); Notice(Program.SafeError(ex)); } });
             } catch (Exception ex) {
-                Files.Log("menu", ex.GetType().Name);
+                Log("menu", ex.GetType().Name);
                 if (!dispatcher.IsDisposed) Notice("界面操作失败，请检查本地包装器日志。监测不会因此被强制终止。");
             }
         }

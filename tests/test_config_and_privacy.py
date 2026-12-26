@@ -85,15 +85,19 @@ class PrivacyTests(unittest.TestCase):
                 archive.writestr("SteamMonitorTray-test-portable/" + name, b"fixture")
         privacy.scan_archive(data)
 
-    def test_archive_requires_update_helper(self):
-        self.assertIn("EngineUpdate.py", privacy.PORTABLE_FILES)
+    def test_archive_requires_update_helper_and_monitor_host(self):
         self.scan_fixture(privacy.PORTABLE_FILES)
         self.assertEqual(privacy.failures, [])
-        self.scan_fixture(privacy.PORTABLE_FILES - {"EngineUpdate.py"})
-        self.assertIn(("archive", "runtime-file-list-mismatch"), privacy.failures)
+        for required in ("EngineUpdate.py", "SteamMonitorTray.Monitor.exe"):
+            with self.subTest(required=required):
+                privacy.failures.clear()
+                self.assertIn(required, privacy.PORTABLE_FILES)
+                self.scan_fixture(privacy.PORTABLE_FILES - {required})
+                self.assertIn(("archive", "runtime-file-list-mismatch"), privacy.failures)
 
     def test_archive_rejects_extra_runtime_files(self):
-        for extra in ("settings.json", "backup/EngineUpdate.py", "venv\\Scripts\\steam_monitor.exe"):
+        for extra in ("settings.json", "backup/EngineUpdate.py", "venv\\Scripts\\steam_monitor.exe",
+                      "steam_monitor.exe", "python.exe", "backup/SteamMonitorTray.Monitor.exe"):
             with self.subTest(extra=extra):
                 privacy.failures.clear()
                 self.scan_fixture(privacy.PORTABLE_FILES | {extra})

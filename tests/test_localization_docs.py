@@ -13,6 +13,9 @@ class LocalizationAndDocsTests(unittest.TestCase):
             for key in re.findall(r'L\.Text\("([^"\n]+)"', source.read_text(encoding="utf-8")):
                 if re.search(r"[\u4e00-\u9fff]", key):
                     self.assertIn(key, entries, (source.name, key))
+        session = (ROOT / "scripts" / "Session.ps1").read_text(encoding="utf-8")
+        for key in re.findall(r"\[SteamMonitorTray\.L\]::Text\('([^']+)'", session):
+            self.assertIn(key, entries)
 
     def test_catalog_complete_and_format_arguments_preserved(self):
         entries = json.loads((ROOT / "src" / "Translations.json").read_text(encoding="utf-8"))

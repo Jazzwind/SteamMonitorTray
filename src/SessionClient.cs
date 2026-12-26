@@ -19,6 +19,7 @@ namespace SteamMonitorTray {
             Files.EnsurePrivateDirectory(runtimeDirectory);
             string key = Guid.NewGuid().ToString("N");
             SessionSpec spec = new SessionSpec { Profile = profile.Copy(), ShellPath = settings.ShellPath, Language = L.Resolve(settings.Language, L.PreferredLanguages()), Token = Guid.NewGuid().ToString("N"), ControllerPipe = "SMT.C." + key, ShellPipe = "SMT.S." + key };
+            spec.PythonPath = Path.GetFullPath(settings.PythonPath);
             spec.Trial = trial;
             specFile = Path.Combine(runtimeDirectory, key + ".json"); Json.Save(specFile, spec);
             Process = Native.StartHiddenConsole(Path.Combine(Files.Bin, "SteamMonitorTray.Session.exe"), Native.Quote(specFile), profile.WorkingDirectory);

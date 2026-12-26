@@ -133,7 +133,9 @@ namespace SteamMonitorTray {
                 return 0;
             } catch (Exception ex) {
                 try { if (args.Length == 1) File.WriteAllText(args[0] + ".error", ex.GetType().Name + " " + ex.HResult); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                Files.Log("session", ex.GetType().Name); Send(new Wire("Fault", ex.GetType().Name)); return 1;
+                // Keep diagnostics with the owning tray, including isolated test sessions.
+                if (spec != null) Files.Log("session", ex.GetType().Name, Path.GetDirectoryName(Path.GetDirectoryName(args[0])));
+                Send(new Wire("Fault", ex.GetType().Name)); return 1;
             }
         }
     }

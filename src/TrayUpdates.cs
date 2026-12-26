@@ -133,7 +133,7 @@ namespace SteamMonitorTray {
                             row.Result = result.Error == "unofficial" ? "unofficial" : operation=="prepare" ? "install_failed" : "failed";
                             if (operation=="check") row.Latest=null;
                             else if (result.Error!="network" && result.Error!="timeout") row.Blocked=version;
-                            Files.Log(row.Id,"EngineUpdate."+row.Result);
+                            Log(row.Id,"EngineUpdate."+row.Result);
                             updates.Save();
                             if (operation=="prepare" || (scheduled && row.Result=="unofficial")) Notice(UpdateStatus(row,r));
                             return;
@@ -198,7 +198,7 @@ namespace SteamMonitorTray {
                 r.RestoreVisible=t.Visible; Start(r,true);
                 Notice(L.Text("上次更新中断，已保留原版本。"));
             }
-            Files.Log(r.Profile.Id,"EngineUpdate.Reverted");
+            Log(r.Profile.Id,"EngineUpdate.Reverted");
         }
         private void FinishTrial(Trial t) {
             // Keep persistent settings on the last known good path for the entire trial.
@@ -210,7 +210,7 @@ namespace SteamMonitorTray {
             t.Record.Complete(); trial=null;
             if (!updates.Save()) Notice("无法保存更新设置，请检查本地目录。");
             t.Owner.Client.Send("Accepted");
-            Files.Log(t.Record.Id,"EngineUpdate.Committed");
+            Log(t.Record.Id,"EngineUpdate.Committed");
             Notice(UpdateStatus(t.Record,t.Owner));
         }
         private void ProgressTrial(Trial t,DateTime now) {

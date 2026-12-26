@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -116,15 +117,20 @@ def record(info):
         yield from csv.reader(stream)
 
 
-def installed_info(exe):
-    """Read metadata only, even for the offline version display."""
+def launcher_info(exe):
+    """Locate one installation. A local build can run without being updatable."""
     require(exe.is_absolute() and exe.name.lower() == "steam_monitor.exe"
             and exe.parent.name.lower() == "scripts" and exe.is_file(), "unofficial")
     prefix = exe.parent.parent
     matches = [info for site in (prefix / "Lib" / "site-packages", prefix / "site-packages")
                for info in site.glob("steam_monitor-*.dist-info")]
     require(len(matches) == 1, "unofficial")
-    info = matches[0]
+    return matches[0]
+
+
+def installed_info(exe):
+    """Read metadata only, even for the offline version display."""
+    info = launcher_info(exe)
     version = info.name[len("steam_monitor-"):-len(".dist-info")]
     require(VERSION.fullmatch(version), "unofficial")
     return version, info
@@ -161,6 +167,50 @@ def verify_launcher(exe, info):
         require(python == expected / "python.exe", "unofficial")
     require(python.is_file() and any(path.read_bytes() == stub for site in sites
                                     for path in (site / "pip" / "_vendor" / "distlib").glob("t*.exe")), "unofficial")
+    return python
+
+
+def runtime_library(python):
+    """Ask that interpreter for its own loaded DLL, never search PATH or the profile folder."""
+    if sys.platform != "win32":
+        return ""
+    probe = """import ctypes, json, sys
+buffer = ctypes.create_unicode_buffer(32768)
+length = ctypes.windll.kernel32.GetModuleFileNameW(ctypes.c_void_p(sys.dllhandle), buffer, len(buffer))
+print(json.dumps([sys.executable, sys.base_prefix, buffer.value if length else '', sys.winver,
+                  ctypes.sizeof(ctypes.c_void_p), sys.implementation.name]))
+"""
+    try:
+        raw = subprocess.check_output([str(python), "-I", "-B", "-c", probe],
+                                      stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      timeout=10, cwd=str(python.parent))
+        executable, base, library, version, width, implementation = json.loads(raw)
+        expected = Path(base) / ("python" + version.replace(".", "") + ".dll")
+        if (Path(executable) == python and implementation == "cpython" and width == 8
+                and re.fullmatch(r"3\.\d{1,2}", version) and Path(library) == expected
+                and expected.is_absolute() and expected.is_file()):
+            return str(expected)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
+def launch_plan(exe):
+    """Offline only. Never import the monitor or execute the profile's EXE here."""
+    info = launcher_info(exe)
+    require((info / "INSTALLER").read_text(encoding="utf-8").strip() == "pip", "unofficial")
+    python = verify_launcher(exe, info)
+    packages = info.parent
+    module = packages / "steam_monitor.py"
+    require(module.is_file() and not module.is_symlink() and not (packages / "steam_monitor").exists(),
+            "unofficial")
+    user_site = ""
+    if packages == exe.parent.parent / "site-packages":
+        # -I normally hides user packages. Allow only this interpreter's own
+        # user site, never a directory inferred solely from a chosen EXE.
+        require(packages == Path(site.getusersitepackages()), "unofficial")
+        user_site = str(packages)
+    return dict(ok=True, python=str(python), userSite=user_site)
 
 
 def direct_digest(info):
@@ -393,7 +443,11 @@ def main(argv):
         if argv[:1] == ["_validate"]:
             validate_offline(Path(argv[1]), Path(argv[2]), argv[3])
             return 0
-        result = execute(argv)
+        if argv[:1] == ["_launcher"] and len(argv) == 2:
+            result = launch_plan(Path(argv[1]))
+            result["library"] = runtime_library(Path(result["python"]))
+        else:
+            result = execute(argv)
     except Exception as error:
         result = dict(ok=False, current="", latest="", executable="",
                       error=str(error) if isinstance(error, UpdateError) else "failed")

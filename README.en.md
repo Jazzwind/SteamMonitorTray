@@ -36,7 +36,7 @@ The build uses the .NET Framework C# compiler supplied with Windows. No .NET SDK
 
 For a portable release, extract the ZIP and run `SteamMonitorTray.exe` directly. Python and the upstream monitor must still be installed separately.
 
-To upgrade the tray app, quit the old copy normally and extract all files into the same application folder. Keep `SteamMonitorTray.exe.config` for high DPI support and both `InspectConfig.py` and `EngineUpdate.py` beside the executable. Existing settings, startup registration and monitoring data remain in their current locations.
+To upgrade the tray app, quit the old copy normally and extract all files into the same application folder. Keep `SteamMonitorTray.Monitor.exe`, `SteamMonitorTray.exe.config` and both Python helpers beside the tray executable. Open `SteamMonitorTray.exe` to start the app. Existing settings, startup registration and monitoring data remain in their current locations.
 
 ### Add an existing monitoring profile
 
@@ -63,6 +63,16 @@ An optional command-line import is available while the app is not running:
 
 Add `-NoStartup` to import without registering Windows startup. The example path is fictional.
 
+### LG TV Companion and the monitor process
+
+**Keep the original `Scripts\steam_monitor.exe` selected.** With a compatible 64-bit CPython installation, v1.5.1 runs the monitor inside **`SteamMonitorTray.Monitor.exe`**. Look for that image in Task Manager → Details. The tray reads the verified ZIP entry in your existing pip launcher, so its path can still appear in the command line. This avoids the [process name match in LG TV Companion 5.7.0](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/LGTV%20Companion%20User/Daemon.cpp#L1291-L1360) without changing streaming settings or renaming the launcher.
+
+Python still sees the selected environment’s `python.exe` as `sys.executable`. Short-lived Python processes can appear during checks and updates. If the launcher passes verification but the dedicated host cannot use that Python runtime, the tray reports compatibility mode and runs the same ZIP entry under `python.exe`. Neither mode starts a `steam_monitor.exe` process.
+
+This applies to automatic starts, retries, trial versions, rollback and the `steam_monitor` command in the dedicated PowerShell, including `--version`. For this profile, typing the bare name `steam_monitor.exe` there uses the same command. Running the EXE by path or outside the tray can still trigger LG.
+
+Standard pip virtual environments and system installs are supported when their launcher and interpreter can be verified. A per-user install also needs the matching base Python and standard user site. The isolated interpreter ignores `PYTHONPATH` and does not load user-site startup hooks. An unrecognized same-name EXE is blocked with a console message. Select a supported pip installation in that case. Other custom filenames still launch directly. The source tree includes compatibility and test notes in `docs/LG_COMPANION.md`.
+
 ### Update or roll back the monitoring engine
 
 Open **Monitoring engine updates…** from the tray and select a profile. Click **Check for updates** to compare the installed version with the latest stable `steam-monitor` release. The **Update mode** takes effect immediately for the selected profile. Update SteamMonitorTray itself separately using the portable ZIP.
@@ -73,7 +83,7 @@ Open **Monitoring engine updates…** from the tray and select a profile. Click 
 | Check daily and notify me | The tray checks daily and lets you decide whether to install. |
 | Check daily and update automatically | The tray can switch a running profile to a newer release. It leaves stopped profiles stopped. |
 
-**Before updating**, start the profile from the tray. Both **Update now** and automatic installation require a running session. The updater verifies the installed program against the official PyPI wheel. It skips Git checkouts, custom builds and installations it cannot verify. You can keep using these profiles normally.
+**Before updating**, start the profile from the tray. Both **Update now** and automatic installation require a running session. The updater verifies the installed program against the official PyPI wheel. It skips Git checkouts, custom builds and installations it cannot verify. Compatible pip launchers can still run local builds.
 
 The updater contacts `pypi.org` and `files.pythonhosted.org`, checks package SHA-256 hashes and prepares a separate Python virtual environment. It copies supported runtime dependencies from the current installation and checks compatibility with the configuration, output paths, existing CSV headers and saved games snapshot. A release that requires additional packages or newer dependencies may need a separate manual installation. If preparation fails, the existing monitor keeps running.
 
@@ -216,7 +226,7 @@ python .\scripts\ScanPrivacy.py
 
 Tests use local fake monitors and isolated configuration/startup metadata. They do not call Steam or Discord. After building with `-BuildTests`, use `.\SteamMonitorTray.Tests.exe --update-tests` in the output folder for offline C# checks. On an interactive Windows desktop, `.\SteamMonitorTray.Tests.exe --update-live-tests` exercises the version switch with real PowerShell sessions and simulated releases.
 
-Packaging writes the portable ZIP and a matching `.zip.sha256` file to `dist`. Compare the first field in that file with `(Get-FileHash .\SteamMonitorTray-1.5.0-portable.zip -Algorithm SHA256).Hash` in the download folder. The ZIP uses a strict runtime allowlist and includes both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
+Packaging writes the portable ZIP and a matching `.zip.sha256` file to `dist`. Compare the first field in that file with `(Get-FileHash .\SteamMonitorTray-1.5.1-portable.zip -Algorithm SHA256).Hash` in the download folder. The ZIP uses a strict runtime allowlist and includes both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
 
 Font regression tests also start a fresh process in the real tray initialization order and inspect the native fonts used by text boxes, lists and drop-downs. Checking managed font properties or bitmap previews alone can miss startup DPI errors.
 

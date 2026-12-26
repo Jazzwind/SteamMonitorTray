@@ -43,7 +43,7 @@ The build uses the .NET Framework C# compiler supplied with Windows. No .NET SDK
 
 For a portable release, extract the ZIP and run `SteamMonitorTray.exe` directly. Python and the upstream monitor must still be installed separately.
 
-To upgrade the tray app, quit the old copy normally and extract all files into the same application folder. Keep `SteamMonitorTray.exe.config` for high DPI support and both `InspectConfig.py` and `EngineUpdate.py` beside the executable. Existing settings, startup registration and monitoring data remain in their current locations.
+To upgrade the tray app, quit the old copy normally and extract all files into the same application folder. Keep `SteamMonitorTray.Monitor.exe`, `SteamMonitorTray.exe.config` and both Python helpers beside the tray executable. Open `SteamMonitorTray.exe` to start the app. Existing settings, startup registration and monitoring data remain in their current locations.
 
 ### Add an existing monitoring profile
 
@@ -70,6 +70,16 @@ An optional command-line import is available while the app is not running:
 
 Add `-NoStartup` to import without registering Windows startup. The example path is fictional.
 
+### LG TV Companion and the monitor process
+
+**Keep the original `Scripts\steam_monitor.exe` selected.** With a compatible 64-bit CPython installation, v1.5.1 runs the monitor inside **`SteamMonitorTray.Monitor.exe`**. Look for that image in Task Manager → Details. The tray reads the verified ZIP entry in your existing pip launcher, so its path can still appear in the command line. This avoids the [process name match in LG TV Companion 5.7.0](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/LGTV%20Companion%20User/Daemon.cpp#L1291-L1360) without changing streaming settings or renaming the launcher.
+
+Python still sees the selected environment’s `python.exe` as `sys.executable`. Short-lived Python processes can appear during checks and updates. If the launcher passes verification but the dedicated host cannot use that Python runtime, the tray reports compatibility mode and runs the same ZIP entry under `python.exe`. Neither mode starts a `steam_monitor.exe` process.
+
+This applies to automatic starts, retries, trial versions, rollback and the `steam_monitor` command in the dedicated PowerShell, including `--version`. For this profile, typing the bare name `steam_monitor.exe` there uses the same command. Running the EXE by path or outside the tray can still trigger LG.
+
+Standard pip virtual environments and system installs are supported when their launcher and interpreter can be verified. A per-user install also needs the matching base Python and standard user site. The isolated interpreter ignores `PYTHONPATH` and does not load user-site startup hooks. An unrecognized same-name EXE is blocked with a console message. Select a supported pip installation in that case. Other custom filenames still launch directly. The source tree includes compatibility and test notes in `docs/LG_COMPANION.md`.
+
 ### Update or roll back the monitoring engine
 
 Open **Monitoring engine updates…** from the tray and select a profile. Click **Check for updates** to compare the installed version with the latest stable `steam-monitor` release. The **Update mode** takes effect immediately for the selected profile. Update SteamMonitorTray itself separately using the portable ZIP.
@@ -80,7 +90,7 @@ Open **Monitoring engine updates…** from the tray and select a profile. Click 
 | Check daily and notify me | The tray checks daily and lets you decide whether to install. |
 | Check daily and update automatically | The tray can switch a running profile to a newer release. It leaves stopped profiles stopped. |
 
-**Before updating**, start the profile from the tray. Both **Update now** and automatic installation require a running session. The updater verifies the installed program against the official PyPI wheel. It skips Git checkouts, custom builds and installations it cannot verify. You can keep using these profiles normally.
+**Before updating**, start the profile from the tray. Both **Update now** and automatic installation require a running session. The updater verifies the installed program against the official PyPI wheel. It skips Git checkouts, custom builds and installations it cannot verify. Compatible pip launchers can still run local builds.
 
 The updater contacts `pypi.org` and `files.pythonhosted.org`, checks package SHA-256 hashes and prepares a separate Python virtual environment. It copies supported runtime dependencies from the current installation and checks compatibility with the configuration, output paths, existing CSV headers and saved games snapshot. A release that requires additional packages or newer dependencies may need a separate manual installation. If preparation fails, the existing monitor keeps running.
 
@@ -223,7 +233,7 @@ python .\scripts\ScanPrivacy.py
 
 Tests use local fake monitors and isolated configuration/startup metadata. They do not call Steam or Discord. After building with `-BuildTests`, use `.\SteamMonitorTray.Tests.exe --update-tests` in the output folder for offline C# checks. On an interactive Windows desktop, `.\SteamMonitorTray.Tests.exe --update-live-tests` exercises the version switch with real PowerShell sessions and simulated releases.
 
-Packaging writes the portable ZIP and a matching `.zip.sha256` file to `dist`. Compare the first field in that file with `(Get-FileHash .\SteamMonitorTray-1.5.0-portable.zip -Algorithm SHA256).Hash` in the download folder. The ZIP uses a strict runtime allowlist and includes both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
+Packaging writes the portable ZIP and a matching `.zip.sha256` file to `dist`. Compare the first field in that file with `(Get-FileHash .\SteamMonitorTray-1.5.1-portable.zip -Algorithm SHA256).Hash` in the download folder. The ZIP uses a strict runtime allowlist and includes both language guides. Privacy scanning covers source, staged files, reachable Git history and release archives.
 
 Font regression tests also start a fresh process in the real tray initialization order and inspect the native fonts used by text boxes, lists and drop-downs. Checking managed font properties or bitmap previews alone can miss startup DPI errors.
 
@@ -292,7 +302,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 覆盖原位置的 EXE 前，请从托盘正常退出旧版。也可以在旧版继续监测时独立构建：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -OutputDirectory .\artifacts\preview\bin`。
 
-升级托盘时，请从托盘正常退出旧版，将便携包完整解压到原程序目录。用于高 DPI 显示的 `SteamMonitorTray.exe.config`、`InspectConfig.py` 和 `EngineUpdate.py` 都要与 EXE 放在一起。原有设置、启动项和监测数据继续保留在原位置。
+升级托盘时，请从托盘正常退出旧版，将便携包完整解压到原程序目录。保留同目录下的 `SteamMonitorTray.Monitor.exe`、`SteamMonitorTray.exe.config` 和两个 Python 辅助脚本。启动时仍打开 `SteamMonitorTray.exe`。原有设置、启动项和监测数据继续保留在原位置。
 
 ### 选择已有配置
 
@@ -329,6 +339,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
 从便携发布包使用时，程序就在解压目录，直接运行 `SteamMonitorTray.exe`；无需构建。
 
+## 与 LG TV Companion 一起使用
+
+**“监测程序”继续选择原来的 `Scripts\steam_monitor.exe`。** 从 v1.5.1 起，在兼容的 64 位 CPython 环境中，打开“任务管理器 → 详细信息”即可看到实际运行监测的 **`SteamMonitorTray.Monitor.exe`**。托盘读取已核验的 pip 启动器内的 ZIP 入口，因此命令行中仍可能显示原启动器路径。这样可避开 [LG TV Companion 5.7.0 的进程名匹配](https://github.com/JPersson77/LGTVCompanion/blob/v5.7.0/LGTV%20Companion%20User/Daemon.cpp#L1291-L1360)，无需改动串流设置或重命名启动器。
+
+引擎内的 `sys.executable` 仍指向所选环境的 `python.exe`。检查配置、核验启动器和更新时可能短暂出现 Python 进程。如果启动器通过核验，但 Python 运行环境与专用进程不兼容，托盘会提示进入兼容模式，改用 `python.exe` 读取同一 ZIP 入口。两种方式都不会启动名为 `steam_monitor.exe` 的进程。
+
+自动启动、重试、升级试运行、回退和专用 PowerShell 中的 `steam_monitor` 命令都走这条路径，包括 `--version`。选中同名启动器时，在专用窗口直接输入不带路径的 `steam_monitor.exe` 也会走托盘命令。**在托盘外运行原版 EXE 或在窗口中显式指定 EXE 路径，仍可能触发误判。**
+
+支持可核验的标准 pip 虚拟环境和系统安装。用户级安装还要求托盘配置的基础 Python 与标准用户包目录匹配。隔离启动忽略 `PYTHONPATH`，不运行用户包目录里的启动钩子。无法验证的同名 EXE 会被拦下，控制台会提示选择受支持的 pip 安装。其他文件名的自定义程序仍按原方式直接运行。兼容范围、测试和回退步骤见源码仓库中的 `docs/LG_COMPANION.md`。
+
 ## 更新或回退监控引擎
 
 从托盘菜单打开 **“监控引擎更新…”**，选中一份配置，点击 **“检查更新”** 即可对比当前版本与 `steam-monitor` 的最新正式版。**“更新模式”** 对选中的配置立即生效。升级 SteamMonitorTray 本身仍需下载托盘便携包。
@@ -339,7 +359,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 | 每天检查，有新版时提醒 | 每天检查一次，由你决定是否安装。 |
 | 每天检查并自动更新 | 有新版时可自动切换正在监测的配置。已停止的配置保持停止。 |
 
-**更新前**，请先从托盘启动这份配置。**“立即更新”** 和自动安装都要求监测正在运行。更新器会对照 PyPI 官方 wheel 安装包核验当前程序，跳过 Git 版本、自定义构建和无法核验的安装。这些配置仍然可以照常监测。
+**更新前**，请先从托盘启动这份配置。**“立即更新”** 和自动安装都要求监测正在运行。更新器会对照 PyPI 官方 wheel 安装包核验当前程序，跳过 Git 版本、自定义构建和无法核验的安装。使用兼容 pip 入口的本地构建仍可启动。
 
 更新器会访问 `pypi.org` 和 `files.pythonhosted.org`，校验安装包的 SHA-256，在独立的 Python 虚拟环境中准备新版。它从当前安装复制受支持的运行依赖，检查新版能否兼容原配置、输出路径、已有的 CSV 表头和游戏库快照。如果新版要求增加或升级依赖，可能需要手动另行安装。准备失败时，原有监测会继续运行。
 
@@ -530,7 +550,7 @@ python .\scripts\ScanPrivacy.py
 
 使用 `-BuildTests` 构建后，在输出目录运行 `.\SteamMonitorTray.Tests.exe --update-tests` 可执行 C# 引擎更新离线测试。在可交互的 Windows 桌面运行 `.\SteamMonitorTray.Tests.exe --update-live-tests`，可以使用真实 PowerShell 会话和模拟发行版测试版本切换。
 
-便携 ZIP 和配套的 `.zip.sha256` 文件位于 `dist`。在下载目录运行 `(Get-FileHash .\SteamMonitorTray-1.5.0-portable.zip -Algorithm SHA256).Hash`，将结果与校验文件的第一列对比。Python 和 `steam_monitor` 需单独安装。构建脚本兼容 Windows PowerShell 5.1，复制到发布目录的会话脚本使用 UTF-8 BOM，避免中文乱码。
+便携 ZIP 和配套的 `.zip.sha256` 文件位于 `dist`。在下载目录运行 `(Get-FileHash .\SteamMonitorTray-1.5.1-portable.zip -Algorithm SHA256).Hash`，将结果与校验文件的第一列对比。Python 和 `steam_monitor` 需单独安装。构建脚本兼容 Windows PowerShell 5.1，复制到发布目录的会话脚本使用 UTF-8 BOM，避免中文乱码。
 
 打包在独立暂存目录构建，不覆盖正在运行的 `bin`。编译测试后，可运行 `artifacts\native-menu\bin\SteamMonitorTray.Tests.exe --preview` 打开本地交互预览。预览配置不自动监测、自启动注册使用隔离位置，三分钟后自动正常关闭。
 

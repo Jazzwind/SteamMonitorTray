@@ -327,7 +327,7 @@ internal static class Tests {
             Profile fixture = Fixture("console-color", false); fixture.Executable = Path.Combine(Files.Bin, "ColorProbe.exe");
             SessionClient client = Open(fixture, Settings.Defaults()); Input(client, "steam_monitor\n", false);
             Wait(delegate { return File.Exists(Path.Combine(fixture.WorkingDirectory, "fixture.color-attributes.txt")) && Has(client, "Stopped", 0) && Has(client, "Prompt", 0); }, "upstream colour probe finishes", 20);
-            Assert(File.ReadAllText(Path.Combine(fixture.WorkingDirectory, "fixture.color.json")).Contains("\"colored\": true") && File.ReadAllText(Path.Combine(fixture.WorkingDirectory, "fixture.color-attributes.txt")) == "green", "installed upstream emits actual green console cells in a managed PowerShell session");
+            Assert(File.ReadAllText(Path.Combine(fixture.WorkingDirectory, "fixture.color.json")).Contains("\"colored\": true") && File.ReadAllText(Path.Combine(fixture.WorkingDirectory, "fixture.color-attributes.txt")) == "green", "selected Python color probe emits actual green console cells in a managed PowerShell session");
             Assert(Environment.GetEnvironmentVariable("NO_COLOR") == "1", "console normalization does not mutate the tray process environment");
             client.Send("Exit"); Wait(delegate { return !client.Alive; }, "colour probe shell exits normally", 10);
         } finally { Environment.SetEnvironmentVariable("CODEX_THREAD_ID", savedTag); Environment.SetEnvironmentVariable("NO_COLOR", savedColor); Environment.SetEnvironmentVariable("TERM", savedTerm); }
@@ -373,6 +373,7 @@ internal static class Tests {
             Files.EnsurePrivateDirectory(root);
             if (args.Length == 1 && args[0] == "--update-tests") { UpdateTests.Offline(root); return 0; }
             if (args.Length == 1 && args[0] == "--update-live-tests") { UpdateTests.Sessions(root); return 0; }
+            if (args.Length == 1 && args[0] == "--launcher-tests") { LauncherTests.Run(root); return 0; }
             if (args.Length == 1 && args[0] == "--resize-benchmark") { ResizeTests.Run(root, false); return 0; }
             if (args.Length == 1 && args[0] == "--resize-test") { ResizeTests.Run(root, true); return 0; }
             if (args.Length == 1 && args[0] == "--font-startup") { LocalizationTests.FreshStartup(root); return 0; }

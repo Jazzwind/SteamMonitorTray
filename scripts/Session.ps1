@@ -34,12 +34,48 @@ function global:steam_monitor {
     $result = 0
     if ($managed) { [SteamMonitorTray.SessionBridge]::Started() }
     try {
-        & $global:SmtSession.Profile.Executable @prefix @monitorArguments
+        $launcher = $global:SmtSession.Profile.Executable
+        $name = [IO.Path]::GetFileName($launcher).TrimEnd(' ', '.')
+        if ($name -in @('steam_monitor.exe', 'steam_monitor')) {
+            # LG TV Companion scans process names for Steam streaming. Recheck
+            # every invocation, including retries and --version.
+            $helper = Join-Path $PSScriptRoot 'EngineUpdate.py'
+            $json = & $global:SmtSession.PythonPath -I -B $helper _launcher $launcher
+            $plan = if ($LASTEXITCODE -eq 0) { $json | ConvertFrom-Json }
+            if (!$plan.ok -or ![IO.File]::Exists($plan.python)) {
+                $global:LASTEXITCODE = $result = 1
+                Write-Host ([SteamMonitorTray.L]::Text('无法验证 steam_monitor.exe 的 pip 入口和 Python 路径。为避免误报串流，已取消启动。请选择受支持的 pip 安装。', @())) -ForegroundColor Red
+                return
+            }
+            # Keep distlib's own __main__ and argv[0] normalization. The EXE is
+            # a ZIP input, never the process image. Preserve native console I/O.
+            $worker = Join-Path $PSScriptRoot 'SteamMonitorTray.Monitor.exe'
+            if ($plan.library -and [IO.File]::Exists($worker)) {
+                $mode = if ($plan.userSite) { 'user' } else { 'standard' }
+                & $worker $plan.library $plan.python $mode $launcher @prefix @monitorArguments
+            } else {
+                Write-Host ([SteamMonitorTray.L]::Text('专用监测进程不可用，正在使用 python.exe 兼容模式。', @())) -ForegroundColor Yellow
+                if ($plan.userSite) {
+                    # Expose the verified user site without enabling .pth startup hooks.
+                    $bootstrap = 'import runpy,sys; sys.path.insert(0,sys.argv[1]); del sys.argv[:2]; runpy.run_path(sys.argv[0],run_name=__name__)'
+                    & $plan.python -I -B -c $bootstrap $plan.userSite $launcher @prefix @monitorArguments
+                } else {
+                    & $plan.python -I -B $launcher @prefix @monitorArguments
+                }
+            }
+        } else {
+            & $launcher @prefix @monitorArguments
+        }
         $result = $LASTEXITCODE
     }
     catch [System.Management.Automation.PipelineStoppedException] { $result = 0; throw }
-    catch { $result = 1; Write-Error -ErrorRecord $_ -ErrorAction Continue }
+    catch { $global:LASTEXITCODE = $result = 1; Write-Error -ErrorRecord $_ -ErrorAction Continue }
     finally { if ($managed) { [SteamMonitorTray.SessionBridge]::Stopped([int]$result) } }
+}
+# An explicit path bypasses aliases, but typing the bare .exe name in this
+# dedicated shell should not accidentally start a different copy from PATH.
+if ([IO.Path]::GetFileName($global:SmtSession.Profile.Executable) -eq 'steam_monitor.exe') {
+    Set-Alias -Scope Global -Name steam_monitor.exe -Value steam_monitor
 }
 function global:Invoke-SteamMonitorTrayStart { steam_monitor }
 Set-PSReadLineKeyHandler -Chord F24 -BriefDescription SteamMonitorTray -ScriptBlock {

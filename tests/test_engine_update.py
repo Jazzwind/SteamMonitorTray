@@ -84,6 +84,61 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result["current"], "2.2")
         self.assertFalse(self.root.exists())
 
+    def write_launcher(self, python, entry=None, stub=b"MZ fixture"):
+        """A deliberately non-runnable PE prefix for offline validation tests."""
+        vendor = self.site / "pip" / "_vendor" / "distlib"
+        vendor.mkdir(parents=True, exist_ok=True)
+        (vendor / "t64.exe").write_bytes(b"MZ fixture")
+        (self.site / "steam_monitor.py").write_text("raise AssertionError('must not import')", encoding="utf-8")
+        buffer = io.BytesIO()
+        buffer.write(stub + b'#!' + ('"' + str(python) + '"\n').encode())
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("__main__.py", entry or (
+                "import sys\nfrom steam_monitor import main\nif __name__ == '__main__':\n"
+                "    sys.argv[0] = sys.argv[0].removesuffix('.exe')\n    sys.exit(main())\n"))
+        data = buffer.getvalue()
+        self.exe.write_bytes(data)
+        with (self.info / "RECORD").open("w", encoding="utf-8", newline="") as stream:
+            csv.writer(stream).writerow(record_row("../../Scripts/steam_monitor.exe", data))
+
+    def test_launch_uses_bound_interpreter_without_network_or_update_consent(self):
+        prefix = self.exe.parents[1]
+        (self.info / "direct_url.json").write_text('{"vcs_info":{"vcs":"git"}}', encoding="utf-8")
+        for python in (prefix / "python.exe", self.exe.parent / "python.exe"):
+            if python.parent == self.exe.parent:
+                (prefix / "pyvenv.cfg").touch()
+            python.touch()
+            self.write_launcher(python)
+            before = self.exe.read_bytes()
+            with patch.object(update, "download", side_effect=AssertionError), patch.object(
+                    subprocess, "Popen", side_effect=AssertionError):
+                self.assertEqual(update.launch_plan(self.exe), dict(ok=True, python=str(python), userSite=""))
+                with self.assertRaisesRegex(update.UpdateError, "unofficial"):
+                    update.execute(["check"] + self.args)
+            self.assertEqual(before, self.exe.read_bytes())
+
+    def test_launch_rejects_path_entry_stub_record_and_module_mismatches(self):
+        python = self.exe.parent / "python.exe"
+        python.touch()
+        self.write_launcher(python)
+        with self.assertRaises(update.UpdateError):  # a sibling python.exe is insufficient
+            update.launch_plan(self.exe)
+        (self.exe.parents[1] / "pyvenv.cfg").touch()
+        other = self.work / "python.exe"
+        other.touch()
+        for arguments in ((other,), (python, "print('unexpected entry')"), (python, None, b"MZ other")):
+            self.write_launcher(*arguments)
+            with self.assertRaises(update.UpdateError):
+                update.launch_plan(self.exe)
+        self.write_launcher(python)
+        self.exe.write_bytes(self.exe.read_bytes() + b"changed")
+        with self.assertRaises(update.UpdateError):
+            update.launch_plan(self.exe)
+        self.write_launcher(python)
+        (self.site / "steam_monitor").mkdir()
+        with self.assertRaises(update.UpdateError):
+            update.launch_plan(self.exe)
+
     def test_git_editable_and_directory_installs_are_skipped_before_network(self):
         for source in ({"url": "file:///dev", "dir_info": {"editable": True}},
                        {"url": "https://example.invalid", "vcs_info": {"vcs": "git"}}):
@@ -169,7 +224,7 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(self.root.exists())
 
     def test_errors_are_one_json_object_without_private_values(self):
-        for arguments in (["--help"], ["check"] + self.args):
+        for arguments in (["--help"], ["check"] + self.args, ["_launcher", str(self.exe)]):
             stdout, stderr = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), patch.object(
                     update, "download", side_effect=OSError("private-placeholder")):
@@ -207,6 +262,7 @@ class EngineTests(unittest.TestCase):
         candidate = Path(result["executable"])
         self.assertTrue(candidate.is_relative_to(self.root))
         self.assertEqual(installed(candidate)[0], version)
+        self.assertEqual(Path(update.launch_plan(candidate)["python"]), candidate.parent / "python.exe")
         self.assertTrue(all(p.read_bytes() == original for p, original in before.items()))
 
 

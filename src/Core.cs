@@ -63,6 +63,7 @@ namespace SteamMonitorTray {
         [DataMember] public string Language;
         [DataMember] public Profile Profile;
         [DataMember] public string ShellPath;
+        [DataMember] public string PythonPath;
         [DataMember] public string ControllerPipe;
         [DataMember] public string ShellPipe;
         [DataMember] public string Token;
@@ -117,9 +118,9 @@ namespace SteamMonitorTray {
         public static Profile FromDirectory(string directory) {
             return new Profile { WorkingDirectory = Path.GetFullPath(directory), ConfigFile = Path.Combine(directory, "steam_monitor.conf"), EnvFile = Path.Combine(directory, ".env"), LogDirectory = directory, Executable = FindExecutable("steam_monitor.exe") };
         }
-        public static void Log(string id, string kind) {
+        public static void Log(string id, string kind, string directory = null) {
             try {
-                string path = Path.Combine(DataRoot, "launcher.log");
+                string path = Path.Combine(directory ?? DataRoot, "launcher.log");
                 if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) File.WriteAllText(path, "");
                 File.AppendAllText(path, DateTimeOffset.Now.ToString("o") + " " + id + " " + kind + Environment.NewLine);
             } catch (IOException) { } catch (UnauthorizedAccessException) { }
